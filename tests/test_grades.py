@@ -147,6 +147,34 @@ def test_unusable_average_rows_are_skipped_not_estimated():
     assert normalize_averages([]) == []
 
 
+def test_rows_with_unexpected_additional_objects_are_skipped():
+    odd = [
+        {**average("Latijn", R, 1, "6,0", 6.0), "additionalObjects": ["vaknaam"]},
+        {**average("Latijn", P, 1, "6,0", 6.0), "additionalObjects": "Latijn"},
+        {**average("Grieks", R, 1, "6,0", 6.0), "additionalObjects": 7},
+    ]
+    # The odd rows are dropped, the valid rows around them still come through.
+    assert normalize_averages(odd[:1] + AVERAGES + odd[1:]) == normalize_averages(AVERAGES)
+
+
+def test_headline_follows_the_last_listed_period_not_a_later_report_only_row():
+    rows = [
+        average("wiskunde", P, 1, "7,1", 7.1), average("wiskunde", R, 1, "7,08", 7.08),
+        average("wiskunde", P, 2, "5,7", 5.7), average("wiskunde", R, 2, "6,44", 6.44),
+        # report-only rows for periods without grades, one of them different
+        average("wiskunde", R, 3, "6,44", 6.44), average("wiskunde", R, 4, "6,71", 6.71),
+    ]
+    wiskunde = normalize_averages(rows)[0]
+    assert [p["periode"] for p in wiskunde["periodes"]] == [1, 2]
+    assert wiskunde["gemiddelde"] == "6,44" and wiskunde["cijfer"] == 6.44
+
+
+def test_subject_with_report_averages_only_shows_the_latest_one():
+    rows = [average("Latijn", R, 1, "6,26", 6.26), average("Latijn", R, 2, "6,48", 6.48)]
+    assert normalize_averages(rows) == [
+        {"vak": "Latijn", "gemiddelde": "6,48", "cijfer": 6.48, "periodes": []}]
+
+
 def grade_sensor(grades, averages):
     sensor = object.__new__(SomtodayLatestGradeSensor)
     sensor.student = "a"

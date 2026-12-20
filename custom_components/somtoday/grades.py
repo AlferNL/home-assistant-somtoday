@@ -76,17 +76,21 @@ def _shown_average(item: dict[str, Any]) -> dict[str, Any] | None:
 def normalize_averages(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the published averages per subject, sorted by subject name.
 
-    ``gemiddelde`` is the report average of the latest period that has one,
-    otherwise that period's own average. ``periodes`` lists the periods that
-    have an average of their own; Somtoday repeats the report average in the
-    periods that have not started yet, and those repeats are left out.
-    Subjects without a published average are skipped rather than estimated.
+    ``periodes`` lists the periods that have an average of their own. Somtoday
+    carries the report average into every period without grades of its own,
+    the running one included, and those report-only rows are left out. ``gemiddelde`` follows the last period
+    in that list: its report average, otherwise its own period average, so the
+    headline never comes from a period the list does not show. Only a subject
+    with report averages alone falls back to the latest of those. Rows that do
+    not have the expected shape and subjects without a published average are
+    skipped rather than estimated.
     """
     subjects: dict[str, dict[int, dict[str, dict[str, Any]]]] = {}
     for item in items:
         if not isinstance(item, dict) or item.get("type") not in AVERAGE_TYPES:
             continue
-        subject = str((item.get("additionalObjects") or {}).get("vaknaam") or "").strip()
+        extra = item.get("additionalObjects")
+        subject = str(extra.get("vaknaam") or "").strip() if isinstance(extra, dict) else ""
         period = item.get("periode")
         shown = _shown_average(item)
         if not subject or shown is None or isinstance(period, bool) or not isinstance(period, int):
@@ -104,7 +108,8 @@ def normalize_averages(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "periode_gemiddelde": columns[PERIOD_AVERAGE]["resultaat"],
                 "rapport_gemiddelde": (columns.get(REPORT_AVERAGE) or {}).get("resultaat"),
             })
-        latest = subjects[subject][max(subjects[subject])]
+        headline = periods[-1]["periode"] if periods else max(subjects[subject])
+        latest = subjects[subject][headline]
         current = latest.get(REPORT_AVERAGE) or latest.get(PERIOD_AVERAGE)
         result.append({
             "vak": subject,
